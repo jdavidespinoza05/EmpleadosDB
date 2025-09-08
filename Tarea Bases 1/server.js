@@ -6,6 +6,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.use(express.static('public'));
+
 const config = {
   user: 'espi',
   password: 'hola1234',
@@ -18,7 +20,7 @@ const config = {
   }
 };
 
-//Obtener empleados
+// Obtener empleados
 app.get('/empleados', async (req, res) => {
   try {
     const pool = await sql.connect(config);
@@ -29,7 +31,34 @@ app.get('/empleados', async (req, res) => {
   }
 });
 
-//Actualizar salario
+// *** NUEVO ENDPOINT PARA INSERTAR EMPLEADO ***
+app.post('/empleados', async (req, res) => {
+  try {
+    const { nombre, salario } = req.body;
+    const pool = await sql.connect(config);
+
+    const result = await pool.request()
+      .input('Nombre', sql.VarChar(128), nombre)
+      .input('Salario', sql.Money, salario)
+      .execute('sp_InsertarEmpleado');
+
+    const code = result.recordset[0].SuccessCode;
+    const message = result.recordset[0].Message;
+
+    if (code === 1) {
+      // Éxito
+      res.status(201).json({ ok: true, message });
+    } else {
+      // Error de lógica (nombre duplicado)
+      res.status(409).json({ ok: false, error: message });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// Actualizar salario (código existente)
 app.post('/empleados/:id/salario', async (req, res) => {
   try {
     const { id } = req.params;
